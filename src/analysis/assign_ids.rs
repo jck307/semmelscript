@@ -74,7 +74,8 @@ pub fn execute(
                                 else { panic!() };
                             if return_type.len() != 0 {
                                 if !block.return_last {
-                                    return Err("expected return value".into())
+                                    analysis.error(None, "expected return value".into());
+                                    return Ok(())
                                 } else {
                                     sig.1 = return_type.clone();
                                 }

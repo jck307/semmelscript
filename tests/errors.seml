@@ -1,0 +1,13 @@
+// incorrect
+func fn1() int {}
+
+func fn2(arg: int) {}
+
+fn2(1); // correct
+fn2();
+fn2("hej");
+fn2(1, 2);
+
+"a" + 2;
+false / 3;
+1.0 + 2;

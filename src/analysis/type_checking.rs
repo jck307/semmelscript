@@ -64,22 +64,29 @@ pub fn execute(
                                     // TODO fix
                                     => Type::Unknown,
                                 _ => {
-                                    return Err(format!(
+                                    let bin_op_op = bin_op.op.clone();
+                                    let ty = ty.clone();
+                                    analysis.error(Some(node), format!(
                                         "invalid type {:?} for operator {:?}",
                                         ty,
-                                        bin_op.op
-                                    ).into())
+                                        bin_op_op
+                                    ).into());
+                                    return Ok(())
                                 }
                             };
 
                         } else {
-                            return Err(format!(
+                            let a_ty = a_ty.clone();
+                            let b_ty = b_ty.clone();
+                            let bin_op_op = bin_op.op.clone();
+                            analysis.error(Some(node), format!(
                                 "type mismatch between \
                                 {:?} and {:?} for operator {:?}",
                                 a_ty,
                                 b_ty,
-                                bin_op.op
-                            ).into())
+                                bin_op_op
+                            ).into());
+                            return Ok(())
                         }
                     }
                     Node::UnaryOp(_un_op, meta) => {
@@ -115,23 +122,26 @@ pub fn execute(
                         let Type::Function(sig) = ty else {
                             return Err("expected function".into())
                         };
-                        if sig.0.len() != args.len() {
-                            return Err(format!(
+                        let sig0len = sig.0.len();
+                        if sig0len != args.len() {
+                            analysis.error(Some(node), format!(
                                 "expected {} arguments, got {}",
-                                sig.0.len(),
+                                sig0len,
                                 args.len()
-                            ).into())
+                            ).into());
+                            return Ok(())
                         }
                         for i in 0..(args.len()) {
-                            let exp_ty = &sig.0[i];
+                            let exp_ty = sig.0[i].clone();
                             let giv_ty = &args[i].meta().ty;
-                            if *exp_ty != Type::Any && exp_ty != giv_ty {
-                                return Err(format!(
+                            if exp_ty != Type::Any && exp_ty != *giv_ty {
+                                analysis.error(Some(node), format!(
                                     "expected type {:?} for argument {}, got {:?}",
                                     exp_ty,
                                     i + 1,
                                     giv_ty
-                                ).into())
+                                ).into());
+                                return Ok(())
                             }
                         }
                         meta.ty = if sig.1.len() != 0 {

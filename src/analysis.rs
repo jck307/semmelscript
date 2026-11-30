@@ -9,10 +9,11 @@ use {
     },
     crate::{
         Result,
+        Error,
         debug::*,
         traverse::TraverseMode::*,
         types::{Type, FunctionSignature},
-        node::{Node, Identifier},
+        node::{Node, Location, Identifier},
     },
 };
 
@@ -20,6 +21,7 @@ use {
 pub struct Analysis {
     pub types: HashMap<usize, Type>,
     pub local_ids: HashMap<usize, usize>,
+    pub errors: Vec<(Location, Error)>,
     next_id: usize,
 }
 
@@ -28,6 +30,15 @@ impl Analysis {
         let id = self.next_id;
         self.next_id += 1;
         id
+    }
+
+    pub fn error(&mut self, node: Option<&Node>, error: Error) {
+        let location = if let Some(node) = node {
+            node.meta().location
+        } else {
+            None
+        };
+        self.errors.push((location, error));
     }
 }
 

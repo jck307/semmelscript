@@ -32,10 +32,12 @@ pub enum Node {
     List(Vec<Node>, NodeMeta),
 }
 
+pub type Location = Option<(u16, u16)>;
+
 #[derive(Debug, Clone)]
 pub struct NodeMeta {
     #[allow(dead_code)]
-    pub location: Option<(u16, u16)>,
+    pub location: Location,
     pub ty: Type,
 }
 

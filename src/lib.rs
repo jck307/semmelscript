@@ -36,7 +36,8 @@ mod lib {
         },
     };
 
-    pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+    pub type Error = Box<dyn std::error::Error>;
+    pub type Result<T> = std::result::Result<T, Error>;
     pub type Integer = i64;
     pub type Float = f64;
 
@@ -142,6 +143,17 @@ mod lib {
         )?;
 
         debugln!(debug_log, "{analysis:#?}");
+
+        if !analysis.errors.is_empty() {
+            for (location, error) in analysis.errors {
+                if let Some((row, col)) = location {
+                    eprintln!("error at {}:{}: {error}", row+1, col+1);
+                } else {
+                    eprintln!("error: {error}");
+                }
+            }
+            return Ok(())
+        }
 
         let mut generator = CodeGenerator::new(debug_log.clone(), functions, analysis);
         let Node::Block(block, _) = block else { panic!() };
