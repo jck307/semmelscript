@@ -27,5 +27,5 @@ a("string");  // error: invalid type
 // error: undefined function
 let b = abc();
 
-// todo: ignore this error
+// error is ignored, since the type of `b` is unknown
 println(b);

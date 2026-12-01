@@ -102,8 +102,9 @@ pub fn execute(
                         }
                     }
                     let ident = ident.clone();
-                    analysis.error(Some(node),
-                        format!("name error: {}", ident.as_string()).into()
+                    analysis.error(
+                        Some(node),
+                        NameError(ident.as_string().clone()).into()
                     );
                 }
                 _ => {}

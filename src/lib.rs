@@ -145,14 +145,17 @@ mod lib {
         debugln!(debug_log, "{analysis:#?}");
 
         if !analysis.errors.is_empty() {
-            for (location, error) in analysis.errors {
+            for (location, error) in &analysis.errors {
                 if let Some((row, col)) = location {
                     eprintln!("error at {}:{}: {error}", row+1, col+1);
                 } else {
                     eprintln!("error: {error}");
                 }
             }
-            return Ok(())
+            return Err(format!(
+                "aborting execution due to above {} errors.",
+                analysis.errors.len()
+            ).into())
         }
 
         let mut generator = CodeGenerator::new(debug_log.clone(), functions, analysis);

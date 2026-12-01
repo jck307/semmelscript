@@ -9,11 +9,11 @@ use {
     },
     crate::{
         Result,
-        Error,
         debug::*,
         traverse::TraverseMode::*,
         types::{Type, FunctionSignature},
         node::{Node, Location, Identifier},
+        error::AnalysisError::{self, *},
     },
 };
 
@@ -21,7 +21,7 @@ use {
 pub struct Analysis {
     pub types: HashMap<usize, Type>,
     pub local_ids: HashMap<usize, usize>,
-    pub errors: Vec<(Location, Error)>,
+    pub errors: Vec<(Location, AnalysisError)>,
     next_id: usize,
 }
 
@@ -32,12 +32,29 @@ impl Analysis {
         id
     }
 
-    pub fn error(&mut self, node: Option<&Node>, error: Error) {
+    pub fn error(&mut self, node: Option<&Node>, error: AnalysisError) {
+        // TODO remove Option from `node` argument
+        if error.is_invalid() {
+            return
+        }
         let location = if let Some(node) = node {
             node.meta().location
         } else {
             None
         };
+        // insertion sort:
+        // order errors by row number, lowest to highest
+        if let Some(location) = location {
+            for (i, (other_location, _)) in self.errors.iter().enumerate() {
+                if let Some(other_location) = other_location {
+                    if location.0 > other_location.0 {
+                        continue
+                    }
+                }
+                self.errors.insert(i, (Some(location), error));
+                return
+            }
+        }
         self.errors.push((location, error));
     }
 }
