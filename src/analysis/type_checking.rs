@@ -99,8 +99,16 @@ pub fn execute(
                         }
                     }
                     Node::DefineFunction(_, _, return_type, block, _) => {
-                        if return_type.len() != 1 || block.meta().ty != return_type[0] {
-                            analysis.error(Some(node), "invalid return type".into());
+                        let ty = &block.meta().ty;
+                        if *ty != *return_type {
+                            let error = if *ty == Type::Null {
+                                "expected return value"
+                            } else if *return_type == Type::Null {
+                                "unexpected return value"
+                            } else {
+                                "invalid return type"
+                            };
+                            analysis.error(Some(node), error.into());
                         }
                     }
                     Node::Identifier(ident, meta) => {
@@ -153,11 +161,7 @@ pub fn execute(
                                 return Ok(())
                             }
                         }
-                        meta.ty = if sig.1.len() != 0 {
-                            sig.1[0].clone()
-                        } else {
-                            Type::Null
-                        };
+                        meta.ty = sig.1.clone();
                     }
                     _ => {}
                 }

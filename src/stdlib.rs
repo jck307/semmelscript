@@ -23,7 +23,7 @@ macro_rules! add {
                 sig.0.push(Type::$arg);
             )*
             $(
-                sig.1.push(Type::$return);
+                sig.1 = Type::$return;
             )?
             $hashmap.insert(stringify!($name).into(), (func, sig));
         )*

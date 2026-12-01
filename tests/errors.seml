@@ -6,6 +6,11 @@ func invalid_return() int {
     "string"
 }
 
+// error: unexpected return value
+func unexpected_return() {
+    123
+}
+
 func a(arg: int) {}
 
 a(1);         // correct

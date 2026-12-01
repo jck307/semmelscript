@@ -72,11 +72,8 @@ pub fn execute(
                             }
                             let Node::Block(block, _) = &**block
                                 else { panic!() };
-                            if return_type.len() != 0 {
+                            if *return_type != Type::Null {
                                 if !block.return_last {
-                                    analysis.error(Some(node),
-                                        "expected return value".into()
-                                    );
                                     return Ok(())
                                 } else {
                                     sig.1 = return_type.clone();

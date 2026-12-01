@@ -323,9 +323,9 @@ impl Parser {
             return Err(Unexpected(Box::new(tok)).into())
         }
         let return_type = if *self.tokens.peek()? != BraceOpen {
-            vec![self.read_type()?]
+            self.read_type()?
         } else {
-            vec![]
+            Type::Null
         };
         let block = self.read_block(true)?;
         Ok(Node::DefineFunction(

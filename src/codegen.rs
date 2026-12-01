@@ -152,6 +152,18 @@ impl CodeGenerator {
 
         Ok(())
     }
+
+    pub fn get_type_size(&self, ty: &Type) -> usize {
+        match ty {
+            Type::Unknown |
+            Type::Any
+                => panic!(),
+            Type::Function(_)
+                => todo!(),
+            Type::Null => 0,
+            _ => 1
+        }
+    }
 }
 
 impl Generate for Node {
@@ -197,7 +209,7 @@ impl Generate for Node {
                 for arg in args {
                     arg.generate(codegen)?;
                 }
-                codegen.stack_index = start_stack_index + sig.num_return_values();
+                codegen.stack_index = start_stack_index + codegen.get_type_size(&sig.1);
                 codegen.push(Instruction::Call(*id));
             }
             If(statements, end, _) => {

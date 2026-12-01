@@ -1,14 +1,16 @@
-#[derive(Clone, Default, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 #[allow(dead_code)]
-pub struct FunctionSignature(pub Vec<Type>, pub Vec<Type>);
+pub struct FunctionSignature(pub Vec<Type>, pub Type);
 
 impl FunctionSignature {
     pub fn num_args(&self) -> usize {
         self.0.len()
     }
+}
 
-    pub fn num_return_values(&self) -> usize {
-        self.1.len()
+impl Default for FunctionSignature {
+    fn default() -> Self {
+        Self(vec![], Type::Null)
     }
 }
 
