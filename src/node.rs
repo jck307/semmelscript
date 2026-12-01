@@ -36,12 +36,12 @@ pub type Location = Option<(u16, u16)>;
 
 #[derive(Debug, Clone)]
 pub struct NodeMeta {
-    #[allow(dead_code)]
     pub location: Location,
     pub ty: Type,
 }
 
 impl NodeMeta {
+    #[allow(dead_code)]
     pub fn empty() -> Self {
         Self {
             location: None,
@@ -84,6 +84,14 @@ impl Identifier {
     pub fn as_id(&self) -> &usize {
         let Self::Id(value) = self else { panic!() };
         value
+    }
+
+    pub fn as_id_checked(&self) -> Option<&usize> {
+        if let Self::Id(value) = self {
+            Some(value)
+        } else {
+            None
+        }
     }
 }
 

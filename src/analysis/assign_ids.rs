@@ -74,7 +74,9 @@ pub fn execute(
                                 else { panic!() };
                             if return_type.len() != 0 {
                                 if !block.return_last {
-                                    analysis.error(None, "expected return value".into());
+                                    analysis.error(Some(node),
+                                        "expected return value".into()
+                                    );
                                     return Ok(())
                                 } else {
                                     sig.1 = return_type.clone();
@@ -102,7 +104,10 @@ pub fn execute(
                             return Ok(())
                         }
                     }
-                    panic!("name error: {}", ident.as_string());
+                    let ident = ident.clone();
+                    analysis.error(Some(node),
+                        format!("name error: {}", ident.as_string()).into()
+                    );
                 }
                 _ => {}
             }

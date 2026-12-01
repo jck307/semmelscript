@@ -94,12 +94,19 @@ pub fn execute(
                         meta.ty = Type::Bool;
                     }
                     Node::DefineVariable(ident, node, _) => {
-                        let id = ident.as_id();
-                        analysis.types.insert(*id, node.meta().ty.clone());
+                        if let Some(id) = ident.as_id_checked() {
+                            analysis.types.insert(*id, node.meta().ty.clone());
+                        }
+                    }
+                    Node::DefineFunction(_, _, return_type, block, _) => {
+                        if return_type.len() != 1 || block.meta().ty != return_type[0] {
+                            analysis.error(Some(node), "invalid return type".into());
+                        }
                     }
                     Node::Identifier(ident, meta) => {
-                        let id = ident.as_id();
-                        meta.ty = analysis.types[id].clone();
+                        if let Some(id) = ident.as_id_checked() {
+                            meta.ty = analysis.types[id].clone();
+                        }
                     }
                     Node::Block(block, meta) => {
                         if !block.return_last {
@@ -117,7 +124,9 @@ pub fn execute(
                         let Node::Identifier(id, _) = &**node else {
                             return Err("expected identifier".into())
                         };
-                        let id = id.as_id();
+                        let Some(id) = id.as_id_checked() else {
+                            return Ok(())
+                        };
                         let ty = &analysis.types[id];
                         let Type::Function(sig) = ty else {
                             return Err("expected function".into())

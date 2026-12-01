@@ -153,15 +153,16 @@ impl Parser {
 
     fn read_expression(&mut self) -> Result<Node> {
         let mut values: Vec<Node> = Vec::new();
-        let mut operators: Vec<Operator> = Vec::new();
+        let mut operators: Vec<(Operator, NodeMeta)> = Vec::new();
 
         loop {
             values.push(self.read_value()?);
 
             if let Ok(Token::Operator(op)) = self.tokens.peek().cloned() {
                 if BINARY_OPERATORS.contains(&op) {
+                    let meta = self.get_meta();
                     self.tokens.step();
-                    operators.push(op);
+                    operators.push((op, meta));
                 } else {
                     break
                 }
@@ -173,7 +174,7 @@ impl Parser {
         while 0 < operators.len() {
             'levels: for level in OPERATOR_ORDER {
                 for target_op in level.iter() {
-                    for (i, op) in operators.clone().iter().enumerate() {
+                    for (i, (op, meta)) in operators.clone().iter().enumerate() {
                         if op == target_op {
                             let [a, b]: [Node; 2] = values.splice(i..=i+1, [])
                                 .collect::<Vec<_>>().try_into().unwrap();
@@ -185,7 +186,7 @@ impl Parser {
                                     a,
                                     b,
                                 }),
-                                NodeMeta::empty(),
+                                meta.clone(),
                             ));
 
                             break 'levels

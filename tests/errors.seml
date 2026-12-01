@@ -1,13 +1,26 @@
-// incorrect
-func fn1() int {}
+// error: no return value
+func no_return() int {}
 
-func fn2(arg: int) {}
+// error: invalid return value
+func invalid_return() int {
+    "string"
+}
 
-fn2(1); // correct
-fn2();
-fn2("hej");
-fn2(1, 2);
+func a(arg: int) {}
 
-"a" + 2;
-false / 3;
-1.0 + 2;
+a(1);         // correct
+a();          // error: invalid number of args
+a(1, 2);      // error: invalid number of args
+a("string");  // error: invalid type
+
+// error: invalid type for operator
+1 or 2;
+
+// error: type mismatch
+1 * 2.0;
+
+// error: undefined function
+let b = abc();
+
+// todo: ignore this error
+println(b);
