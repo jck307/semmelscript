@@ -151,6 +151,39 @@ impl Parser {
         Ok(args)
     }
 
+    fn read_typed_args(&mut self, terminator: Separator)
+        -> Result<Vec<(Identifier, Type)>>
+    {
+        let mut args = Vec::new();
+        loop {
+            let tok = self.tokens.next()?.clone();
+            if let Token::Identifier(ref ident) = tok {
+                self.tokens.expect(&Colon)?;
+                let ident = Identifier::String(ident.clone().into());
+                let ty = self.read_type()?;
+                args.push((ident, ty));
+                let tok = self.tokens.next()?;
+                match tok {
+                    &Comma => {
+                        continue
+                    }
+                    &ParenClose => {
+                        break
+                    }
+                    _ => {
+                        return Err(Unexpected(Box::new(tok.clone())).into())
+                    }
+                }
+            } else if let Token::Separator(ref sep) = tok {
+                if *sep == terminator {
+                    break
+                }
+            }
+            return Err(Unexpected(Box::new(tok)).into())
+        }
+        Ok(args)
+    }
+
     fn read_expression(&mut self) -> Result<Node> {
         let mut values: Vec<Node> = Vec::new();
         let mut operators: Vec<(Operator, NodeMeta)> = Vec::new();
@@ -297,31 +330,7 @@ impl Parser {
     fn read_func(&mut self, meta: NodeMeta) -> Result<Node> {
         let ident = self.read_ident_as_string()?;
         self.tokens.expect(&ParenOpen)?;
-        let mut args = Vec::new();
-        loop {
-            let tok = self.tokens.next()?.clone();
-            if let Token::Identifier(ref ident) = tok {
-                self.tokens.expect(&Colon)?;
-                let ident = Identifier::String(ident.clone().into());
-                let ty = self.read_type()?;
-                args.push((ident, ty));
-                let tok = self.tokens.next()?;
-                match tok {
-                    &Comma => {
-                        continue
-                    }
-                    &ParenClose => {
-                        break
-                    }
-                    _ => {
-                        return Err(Unexpected(Box::new(tok.clone())).into())
-                    }
-                }
-            } else if tok == ParenClose {
-                break
-            }
-            return Err(Unexpected(Box::new(tok)).into())
-        }
+        let args = self.read_typed_args(Separator::ParenClose)?;
         let return_type = if *self.tokens.peek()? != BraceOpen {
             self.read_type()?
         } else {
@@ -333,6 +342,17 @@ impl Parser {
             args,
             return_type,
             Box::new(block),
+            meta,
+        ))
+    }
+
+    fn read_struct(&mut self, meta: NodeMeta) -> Result<Node> {
+        let ident = self.read_ident_as_string()?;
+        self.tokens.expect(&BraceOpen)?;
+        let args = self.read_typed_args(Separator::BraceClose)?;
+        Ok(Node::DefineStruct(
+            ident.to_string().into(),
+            args,
             meta,
         ))
     }
@@ -367,6 +387,7 @@ impl Parser {
                         Func => self.read_func(meta)?,
                         Let => self.read_let(meta)?,
                         Goto => self.read_goto(meta)?,
+                        Struct => self.read_struct(meta)?,
                         True | False | Elif | Else | In | KwAnd | KwOr | KwNot
                         => {
                             return Err(Unexpected(Box::new("keyword")).into())

@@ -48,6 +48,7 @@ pub fn execute(
             match (mode, &mut *node) {
                 (End, Node::DefineVariable(ident, ..)) |
                 (Start, Node::DefineFunction(ident, ..)) |
+                (Start, Node::DefineStruct(ident, ..)) |
                 (Start, Node::For(ident, ..)) => {
                     let id = analysis.next_id();
                     {

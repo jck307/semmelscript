@@ -17,6 +17,7 @@ pub enum Node {
     // Statements
     DefineVariable(Identifier, Box<Node>, NodeMeta),
     DefineFunction(Identifier, Vec<(Identifier, Type)>, Type, Box<Node>, NodeMeta),
+    DefineStruct(Identifier, Vec<(Identifier, Type)>, NodeMeta),
     If(Vec<(Box<Node>, Box<Node>)>, Option<Box<Node>>, NodeMeta),
     For(Identifier, Box<Node>, Box<Node>, NodeMeta),
     While(Box<Node>, Box<Node>, NodeMeta),
@@ -130,6 +131,7 @@ impl Node {
             Node::UnaryOp(.., meta) => meta,
             Node::DefineVariable(.., meta) => meta,
             Node::DefineFunction(.., meta) => meta,
+            Node::DefineStruct(.., meta) => meta,
             Node::If(.., meta) => meta,
             Node::For(.., meta) => meta,
             Node::While(.., meta) => meta,

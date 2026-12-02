@@ -65,7 +65,8 @@ impl Node {
             String(..) |
             Integer(..) |
             Float(..) |
-            Boolean(..)
+            Boolean(..) |
+            DefineStruct(..)
                 => {}
         }
         func(self, End)?;

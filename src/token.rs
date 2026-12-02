@@ -106,6 +106,7 @@ define_enums! {
         KwAnd = "and",
         KwOr = "or",
         KwNot = "not",
+        Struct = "struct",
     }
 
     Primitive {
