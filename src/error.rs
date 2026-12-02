@@ -22,7 +22,8 @@ type Item = Box<dyn ErrDisplay>;
 #[derive(Debug)]
 pub enum SyntaxError {
     EOF,
-    Expected(Item, Item),
+    Expected(Item),
+    ExpectedFound(Item, Item),
     ExpectedN(Vec<Item>, Item),
     Unexpected(Item),
     InvalidOperator(Box<str>),
@@ -65,7 +66,9 @@ impl Display for SyntaxError {
         write!(f, "{}", match self {
             SyntaxError::EOF
                 => "unexpected end of file".to_string(),
-            SyntaxError::Expected(exp, fnd)
+            SyntaxError::Expected(exp)
+                => format!("expected {}", exp.errfmt()),
+            SyntaxError::ExpectedFound(exp, fnd)
                 => format!("expected {}, found {}", exp.errfmt(), fnd.errfmt()),
             SyntaxError::ExpectedN(items, fnd) => {
                 let mut items_str = String::new();

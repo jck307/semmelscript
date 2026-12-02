@@ -50,7 +50,7 @@ impl<T: PartialEq + Clone + ErrDisplay + 'static> Buffer<T> {
     pub fn expect(&mut self, value: &T) -> Result<()> {
         let next = self.next()?;
         if next != value {
-            Err(Expected(Box::new(value.clone()), Box::new(next.clone())).into())
+            Err(ExpectedFound(Box::new(value.clone()), Box::new(next.clone())).into())
         } else {
             Ok(())
         }

@@ -13,6 +13,7 @@ pub enum Node {
     ParenArgs(Box<Node>, Vec<Node>, NodeMeta),
     BinaryOp(Box<BinaryOp>, NodeMeta),
     UnaryOp(Box<UnaryOp>, NodeMeta),
+    FieldAccess(Box<Node>, Identifier, NodeMeta),
 
     // Statements
     DefineVariable(Identifier, Box<Node>, NodeMeta),
@@ -129,6 +130,7 @@ impl Node {
             Node::ParenArgs(.., meta) => meta,
             Node::BinaryOp(.., meta) => meta,
             Node::UnaryOp(.., meta) => meta,
+            Node::FieldAccess(.., meta) => meta,
             Node::DefineVariable(.., meta) => meta,
             Node::DefineFunction(.., meta) => meta,
             Node::DefineStruct(.., meta) => meta,

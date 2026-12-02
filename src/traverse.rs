@@ -34,6 +34,7 @@ impl Node {
             UnaryOp(un_op, _) => {
                 un_op.value.traverse(func)?;
             }
+            FieldAccess(expr, _, _) => expr.traverse(func)?,
             DefineVariable(_, value, _) => value.traverse(func)?,
             DefineFunction(_, _, _, block, _) => block.traverse(func)?,
             If(statements, end, _) => {

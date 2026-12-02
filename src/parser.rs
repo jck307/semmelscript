@@ -81,7 +81,7 @@ impl Parser {
                 },
                 token => { 
                     return Err(
-                        Expected(Box::new("value"), Box::new(token.clone())).into()
+                        ExpectedFound(Box::new("value"), Box::new(token.clone())).into()
                     )
                 }
             }
@@ -213,15 +213,23 @@ impl Parser {
                                 .collect::<Vec<_>>().try_into().unwrap();
                             let _ = operators.remove(i);
 
-                            values.insert(i, Node::BinaryOp(
-                                Box::new(BinaryOp {
+                            let meta = meta.clone();
+                            let node = if *op != Operator::FieldAccess {
+                                Node::BinaryOp(Box::new(BinaryOp {
                                     op: op.clone(),
                                     a,
                                     b,
-                                }),
-                                meta.clone(),
-                            ));
+                                }), meta)
+                            } else {
+                                let Node::Identifier(ident, _) = b else {
+                                    return Err(Expected(
+                                        Box::new("identifier"),
+                                    ).into())
+                                };
+                                Node::FieldAccess(Box::new(a), ident, meta)
+                            };
 
+                            values.insert(i, node);
                             break 'levels
                         }
                     }
@@ -267,7 +275,7 @@ impl Parser {
     fn read_ident_as_string(&mut self) -> Result<String> {
         match self.tokens.next()?.clone() {
             Token::Identifier(ident) => Ok(ident),
-            tok => Err(Expected(Box::new("identifier"), Box::new(tok)).into())
+            tok => Err(ExpectedFound(Box::new("identifier"), Box::new(tok)).into())
         }
     }
 
@@ -323,7 +331,7 @@ impl Parser {
                     Primitive::String => Type::String,
                 }
             ),
-            tok => Err(Expected(Box::new("type"), Box::new(tok.clone())).into())
+            tok => Err(ExpectedFound(Box::new("type"), Box::new(tok.clone())).into())
         }
     }
 

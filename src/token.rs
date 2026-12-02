@@ -163,6 +163,9 @@ define_enums! {
         DivAssign = "/=",
         PowAssign = "^=",
         ModAssign = "%=",
+
+        // other
+        FieldAccess = ".",
     }
 }
 
@@ -174,6 +177,7 @@ pub enum OperatorType {
     Arithmetic,
     Assignment,
     Range,
+    Accessment,
 }
 
 impl Operator {
@@ -211,6 +215,8 @@ impl Operator {
             PowAssign |
             ModAssign
                 => Assignment,
+            FieldAccess
+                => Accessment,
         }
     }
 }
@@ -218,6 +224,7 @@ impl Operator {
 use Operator::*;
 
 pub static OPERATOR_ORDER: &[&[Operator]] = &[
+    &[FieldAccess],
     &[RangeExcl, RangeIncl],
     &[Pow],
     &[Mul, Div, Mod],
@@ -252,6 +259,7 @@ pub static BINARY_OPERATORS: &[Operator] = &[
     DivAssign,
     PowAssign,
     ModAssign,
+    FieldAccess,
 ];
 
 pub static UNARY_OPERATORS: &[Operator] = &[
