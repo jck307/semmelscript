@@ -1,0 +1,36 @@
+// error: no return value
+func no_return() int {}
+
+// error: invalid return value
+func invalid_return() int {
+    "string"
+}
+
+// error: unexpected return value
+func unexpected_return() {
+    123
+}
+
+func a(arg: int) {}
+
+a(1);         // correct
+a();          // error: invalid number of args
+a(1, 2);      // error: invalid number of args
+a("string");  // error: invalid type
+
+// error: invalid type for operator
+1 or 2;
+
+// error: type mismatch
+1 * 2.0;
+
+{
+    // error: undefined function
+    let b = abc();
+
+    // error is ignored, since the type of `b` is unknown
+    println(b);
+}
+
+// error: wrong scope
+b;
