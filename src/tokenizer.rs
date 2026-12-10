@@ -108,6 +108,7 @@ impl Tokenizer {
                 Keyword::KwNot => Ok(Token::Operator(Operator::Not)),
                 Keyword::True  => Ok(Token::Boolean(true)),
                 Keyword::False => Ok(Token::Boolean(false)),
+                Keyword::Null  => Ok(Token::Null),
                 _ => Ok(Token::Keyword(kw.clone()))
             }
         } else if let Some(ty) = Primitive::try_from_str(&word) {

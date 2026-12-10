@@ -12,7 +12,7 @@ use {
         debug::*,
         traverse::TraverseMode::*,
         types::{Type, FunctionSignature},
-        node::{Node, Location, Identifier},
+        node::{Node, NodeType, Location, Identifier},
         error::AnalysisError::{self, *},
     },
 };
@@ -38,7 +38,7 @@ impl Analysis {
             return
         }
         let location = if let Some(node) = node {
-            node.meta().location
+            node.meta.location
         } else {
             None
         };

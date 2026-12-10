@@ -21,17 +21,15 @@ pub fn execute(
             let mut analysis = (*analysis).borrow_mut();
 
             if let End = mode {
-                match node {
-                    Node::BinaryOp(bin_op, meta) => {
+                match &mut node.node {
+                    NodeType::BinaryOp(bin_op) => {
                         let op_ty = bin_op.op.ty();
-                        let a_ty = &bin_op.a.meta().ty;
-                        let b_ty = &bin_op.b.meta().ty;
+                        let a_ty = &bin_op.a.meta.ty;
+                        let b_ty = &bin_op.b.meta.ty;
 
                         if op_ty == Assignment {
-                            return if let Node::Identifier(..) = bin_op.a {
-                                Ok(())
-                            } else {
-                                Err(format!(
+                            if !matches!(bin_op.a.node, NodeType::Identifier(..)) {
+                                return Err(format!(
                                     "cannot assign to {:?}",
                                     bin_op.a
                                 ).into())
@@ -51,7 +49,7 @@ pub fn execute(
                                     TypeSet::Other
                                 };
 
-                            meta.ty = match (op_ty, ty_set) {
+                            node.meta.ty = match (op_ty, ty_set) {
                                 (Arithmetic, TypeSet::Integer) |
                                 (Arithmetic, TypeSet::Float)
                                     => ty.clone(),
@@ -82,20 +80,19 @@ pub fn execute(
                                 Some(node),
                                 OperatorTypeMismatch(op, a_ty, b_ty)
                             );
-                            return Ok(())
                         }
                     }
-                    Node::UnaryOp(_un_op, meta) => {
+                    NodeType::UnaryOp(_un_op) => {
                         // TODO improve
-                        meta.ty = Type::Bool;
+                        node.meta.ty = Type::Bool;
                     }
-                    Node::DefineVariable(ident, node, _) => {
+                    NodeType::DefineVariable(ident, node) => {
                         if let Some(id) = ident.as_id_checked() {
-                            analysis.types.insert(*id, node.meta().ty.clone());
+                            analysis.types.insert(*id, node.meta.ty.clone());
                         }
                     }
-                    Node::DefineFunction(_, _, return_type, block, _) => {
-                        let ty = block.meta().ty.clone();
+                    NodeType::DefineFunction(_, _, return_type, block) => {
+                        let ty = block.meta.ty.clone();
                         let return_type = return_type.clone();
                         if ty != return_type {
                             analysis.error(
@@ -104,25 +101,25 @@ pub fn execute(
                             );
                         }
                     }
-                    Node::Identifier(ident, meta) => {
+                    NodeType::Identifier(ident) => {
                         if let Some(id) = ident.as_id_checked() {
-                            meta.ty = analysis.types[id].clone();
+                            node.meta.ty = analysis.types[id].clone();
                         }
                     }
-                    Node::Block(block, meta) => {
+                    NodeType::Block(block) => {
                         if !block.return_last {
-                            meta.ty = Type::Null;
+                            node.meta.ty = Type::Null;
                         } else {
                             if block.nodes.len() == 0 {
-                                meta.ty = Type::Null;
+                                node.meta.ty = Type::Null;
                             } else {
-                                meta.ty = block.nodes[block.nodes.len()-1]
-                                    .meta().ty.clone();
+                                node.meta.ty = block.nodes[block.nodes.len()-1]
+                                    .meta.ty.clone();
                             }
                         }
                     }
-                    Node::ParenArgs(node, args, meta) => {
-                        let Node::Identifier(id, _) = &**node else {
+                    NodeType::ParenArgs(node, args) => {
+                        let NodeType::Identifier(ref id) = node.node else {
                             return Err("expected identifier".into())
                         };
                         let Some(id) = id.as_id_checked() else {
@@ -135,17 +132,17 @@ pub fn execute(
                         let num_args = sig.num_args();
                         if num_args != args.len() {
                             analysis.error(
-                                Some(node),
+                                Some(&node),
                                 InvalidArgumentCount(num_args, args.len())
                             );
                             return Ok(())
                         }
                         for i in 0..(args.len()) {
                             let exp_ty = sig.0[i].clone();
-                            let giv_ty = &args[i].meta().ty;
+                            let giv_ty = &args[i].meta.ty;
                             if exp_ty != Type::Any && exp_ty != *giv_ty {
                                 analysis.error(
-                                    Some(node),
+                                    Some(&node),
                                     InvalidArgumentType(
                                         i + 1,
                                         exp_ty,
@@ -155,7 +152,7 @@ pub fn execute(
                                 return Ok(())
                             }
                         }
-                        meta.ty = sig.1.clone();
+                        node.meta.ty = sig.1.clone();
                     }
                     _ => {}
                 }

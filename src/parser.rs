@@ -32,6 +32,7 @@ impl Parser {
         NodeMeta {
             location: Some((*row, *col)),
             ty: Type::Unknown,
+            id: 0,
         }
     }
 
@@ -62,19 +63,23 @@ impl Parser {
             };
 
             match token {
-                Token::String(string) => Node::String(string.clone().into(), meta),
-                Token::Integer(int) => Node::Integer(*int, meta),
-                Token::Float(float) => Node::Float(*float, meta),
-                Token::Boolean(boolean) => Node::Boolean(*boolean, meta),
+                Token::Null => NodeType::Null.with_meta(meta),
+                Token::String(string)
+                    => NodeType::String(string.clone().into()).with_meta(meta),
+                Token::Integer(int) => NodeType::Integer(*int).with_meta(meta),
+                Token::Float(float) => NodeType::Float(*float).with_meta(meta),
+                Token::Boolean(boolean) => NodeType::Boolean(*boolean).with_meta(meta),
                 Token::Identifier(ident)
-                    => Node::Identifier(ident.clone().into(), meta),
+                    => NodeType::Identifier(ident.clone().into()).with_meta(meta),
                 &ParenOpen => {
                     let expr = self.read_expression()?;
                     self.tokens.expect(&ParenClose)?;
                     expr
                 }
-                &BracketOpen =>
-                    Node::List(self.read_args(Separator::BracketClose)?, meta),
+                &BracketOpen
+                    => NodeType::List(
+                        self.read_args(Separator::BracketClose)?
+                    ).with_meta(meta),
                 &BraceOpen => {
                     self.tokens.back();
                     self.read_block(true)?
@@ -91,24 +96,22 @@ impl Parser {
             match token {
                 &ParenOpen => {
                     self.tokens.step();
-                    value = Node::ParenArgs(
+                    value = NodeType::ParenArgs(
                         Box::new(value),
                         self.read_args(Separator::ParenClose)?,
-                        meta.clone(),
-                    );
+                    ).with_meta(meta.clone());
                 }
                 _ => { break }
             }
         }
 
         let value = if let Some(op) = un_op {
-            Node::UnaryOp(
+            NodeType::UnaryOp(
                 Box::new(UnaryOp {
                     op: op.clone(),
                     value,
                 }),
-                meta.clone(),
-            )
+            ).with_meta(meta.clone())
         } else {
             value
         };
@@ -215,18 +218,18 @@ impl Parser {
 
                             let meta = meta.clone();
                             let node = if *op != Operator::FieldAccess {
-                                Node::BinaryOp(Box::new(BinaryOp {
+                                NodeType::BinaryOp(Box::new(BinaryOp {
                                     op: op.clone(),
                                     a,
                                     b,
-                                }), meta)
+                                })).with_meta(meta)
                             } else {
-                                let Node::Identifier(ident, _) = b else {
+                                let NodeType::Identifier(ident) = b.node else {
                                     return Err(Expected(
                                         Box::new("identifier"),
                                     ).into())
                                 };
-                                Node::FieldAccess(Box::new(a), ident, meta)
+                                NodeType::FieldAccess(Box::new(a), ident).with_meta(meta)
                             };
 
                             values.insert(i, node);
@@ -241,7 +244,7 @@ impl Parser {
         Ok(values.remove(0))
     }
 
-    fn read_if(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_if(&mut self) -> Result<Node> {
         let mut statements = vec![(
             Box::new(self.read_expression()?),
             Box::new(self.read_block(true)?),
@@ -269,7 +272,7 @@ impl Parser {
             }
         }
 
-        Ok(Node::If(statements, end, meta))
+        Ok(NodeType::If(statements, end).empty_meta())
     }
 
     fn read_ident_as_string(&mut self) -> Result<String> {
@@ -279,45 +282,42 @@ impl Parser {
         }
     }
 
-    fn read_for(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_for(&mut self) -> Result<Node> {
         let ident = self.read_ident_as_string()?;
         self.tokens.expect(&In)?;
         let expr = self.read_expression()?;
         let block = self.read_block(true)?;
-        Ok(Node::For(
+        Ok(NodeType::For(
             ident.into(),
             Box::new(expr),
             Box::new(block),
-            meta,
-        ))
+        ).empty_meta())
     }
 
-    fn read_while(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_while(&mut self) -> Result<Node> {
         let expr = self.read_expression()?;
         let block = self.read_block(true)?;
-        Ok(Node::While(
+        Ok(NodeType::While(
             Box::new(expr),
             Box::new(block),
-            meta,
-        ))
+        ).empty_meta())
     }
 
-    fn read_let(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_let(&mut self) -> Result<Node> {
         let ident = self.read_ident_as_string()?;
         self.tokens.expect(&Assign)?;
         let expr = self.read_expression()?;
         self.tokens.expect(&Semicolon)?;
-        Ok(Node::DefineVariable(
+        Ok(NodeType::DefineVariable(
             ident.to_string().into(),
             Box::new(expr),
-            meta,
-        ))
+        ).empty_meta())
     }
 
-    fn read_goto(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_goto(&mut self) -> Result<Node> {
         let ident = self.read_ident_as_string()?;
         self.tokens.expect(&Semicolon)?;
-        Ok(Node::Goto(ident.into(), meta))
+        Ok(NodeType::Goto(ident.into()).empty_meta())
     }
 
     fn read_type(&mut self) -> Result<Type> {
@@ -335,7 +335,7 @@ impl Parser {
         }
     }
 
-    fn read_func(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_func(&mut self) -> Result<Node> {
         let ident = self.read_ident_as_string()?;
         self.tokens.expect(&ParenOpen)?;
         let args = self.read_typed_args(Separator::ParenClose)?;
@@ -345,24 +345,22 @@ impl Parser {
             Type::Null
         };
         let block = self.read_block(true)?;
-        Ok(Node::DefineFunction(
+        Ok(NodeType::DefineFunction(
             ident.to_string().into(),
             args,
             return_type,
             Box::new(block),
-            meta,
-        ))
+        ).empty_meta())
     }
 
-    fn read_struct(&mut self, meta: NodeMeta) -> Result<Node> {
+    fn read_struct(&mut self) -> Result<Node> {
         let ident = self.read_ident_as_string()?;
         self.tokens.expect(&BraceOpen)?;
         let args = self.read_typed_args(Separator::BraceClose)?;
-        Ok(Node::DefineStruct(
+        Ok(NodeType::DefineStruct(
             ident.to_string().into(),
             args,
-            meta,
-        ))
+        ).empty_meta())
     }
 
     fn read_block(&mut self, inner: bool) -> Result<Node> {
@@ -388,32 +386,46 @@ impl Parser {
                     use Keyword::*;
                     let meta = self.get_meta();
                     self.tokens.step();
-                    nodes.push(match kw {
-                        If => self.read_if(meta)?,
-                        For => self.read_for(meta)?,
-                        While => self.read_while(meta)?,
-                        Func => self.read_func(meta)?,
-                        Let => self.read_let(meta)?,
-                        Goto => self.read_goto(meta)?,
-                        Struct => self.read_struct(meta)?,
-                        True | False | Elif | Else | In | KwAnd | KwOr | KwNot
+                    let mut node = match kw {
+                        If => self.read_if()?,
+                        For => self.read_for()?,
+                        While => self.read_while()?,
+                        Func => self.read_func()?,
+                        Let => self.read_let()?,
+                        Goto => self.read_goto()?,
+                        Struct => self.read_struct()?,
+                        Break | Return => {
+                            let value = match self.tokens.peek()? {
+                                &Semicolon => NodeType::Null.empty_meta(),
+                                _ => self.read_expression()?
+                            };
+                            self.tokens.expect(&Semicolon)?;
+                            let value = Box::new(value);
+                            match kw {
+                                Break => NodeType::Break(value).empty_meta(),
+                                Return => NodeType::Return(value).empty_meta(),
+                                _ => unreachable!()
+                            }
+                        }
+                        True | False | Elif | Else | In | KwAnd | KwOr | KwNot | Null
                         => {
                             return Err(Unexpected(Box::new("keyword")).into())
                         }
-                    });
+                    };
+                    node.meta = meta;
+                    nodes.push(node);
                 }
                 Ok(Colon) => {
                     let meta = self.get_meta();
                     self.tokens.step();
-                    nodes.push(Node::Label(
+                    nodes.push(NodeType::Label(
                         self.read_ident_as_string()?.into(),
-                        meta,
-                    ));
+                    ).with_meta(meta));
                     self.tokens.expect(&Semicolon)?;
                 }
                 Ok(_) => {
                     let expr = self.read_expression()?;
-                    let is_block = matches!(expr, Node::Block(..));
+                    let is_block = matches!(expr.node, NodeType::Block(..));
                     nodes.push(expr);
                     match self.tokens.peek()? {
                         &Semicolon => self.tokens.step(),
@@ -439,16 +451,35 @@ impl Parser {
             }
         }
 
-        Ok(Node::Block(
+        Ok(NodeType::Block(
             Block {
                 nodes,
                 return_last,
             },
-            meta,
-        ))
+        ).with_meta(meta))
+    }
+
+    fn assign_ids(block: &mut Node) -> Result<()> {
+        use std::{
+            rc::Rc,
+            cell::RefCell,
+        };
+        let next_id = Rc::new(RefCell::new(0));
+        block.traverse(
+            &move |node: &mut Node, mode| {
+                if matches!(mode, crate::traverse::TraverseMode::Start) {
+                    node.meta.id = *next_id.borrow();
+                    *next_id.borrow_mut() += 1;
+                }
+
+                Ok(())
+            }
+        )
     }
 
     pub fn parse(&mut self) -> Result<Node> {
-        self.read_block(false)
+        let mut block = self.read_block(false)?;
+        Self::assign_ids(&mut block)?;
+        Ok(block)
     }
 }

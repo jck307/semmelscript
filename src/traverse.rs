@@ -13,31 +13,33 @@ use TraverseMode::*;
 impl Node {
     pub fn traverse<T>(&mut self, func: &T) -> Result<()>
             where T: Fn(&mut Node, TraverseMode) -> Result<()> {
-        use Node::*;
         func(self, Start)?;
-        match self {
-            Block(block, _) => {
+        match &mut self.node {
+            NodeType::Block(block) => {
                 for node in &mut block.nodes {
                     node.traverse(func)?;
                 }
             }
-            ParenArgs(callable, args, _) => {
+            NodeType::ParenArgs(callable, args) => {
                 callable.traverse(func)?;
                 for arg in args {
                     arg.traverse(func)?;
                 }
             }
-            BinaryOp(bin_op, _) => {
+            NodeType::BinaryOp(bin_op) => {
                 bin_op.a.traverse(func)?;
                 bin_op.b.traverse(func)?;
             }
-            UnaryOp(un_op, _) => {
+            NodeType::UnaryOp(un_op) => {
                 un_op.value.traverse(func)?;
             }
-            FieldAccess(expr, _, _) => expr.traverse(func)?,
-            DefineVariable(_, value, _) => value.traverse(func)?,
-            DefineFunction(_, _, _, block, _) => block.traverse(func)?,
-            If(statements, end, _) => {
+            NodeType::FieldAccess(expr, _) => expr.traverse(func)?,
+            NodeType::Break(value) |
+            NodeType::Return(value) |
+            NodeType::DefineVariable(_, value)
+                => value.traverse(func)?,
+            NodeType::DefineFunction(_, _, _, block) => block.traverse(func)?,
+            NodeType::If(statements, end) => {
                 for (condition, block) in statements {
                     condition.traverse(func)?;
                     block.traverse(func)?;
@@ -47,27 +49,28 @@ impl Node {
                     block.traverse(func)?;
                 }
             }
-            For(_, iterable, block, _) => {
+            NodeType::For(_, iterable, block) => {
                 iterable.traverse(func)?;
                 block.traverse(func)?;
             }
-            While(condition, block, _) => {
+            NodeType::While(condition, block) => {
                 condition.traverse(func)?;
                 block.traverse(func)?;
             }
-            List(args, _) => {
+            NodeType::List(args) => {
                 for arg in args {
                     arg.traverse(func)?;
                 }
             }
-            Label(..) |
-            Goto(..) |
-            Identifier(..) |
-            String(..) |
-            Integer(..) |
-            Float(..) |
-            Boolean(..) |
-            DefineStruct(..)
+            NodeType::Null |
+            NodeType::Label(..) |
+            NodeType::Goto(..) |
+            NodeType::Identifier(..) |
+            NodeType::String(..) |
+            NodeType::Integer(..) |
+            NodeType::Float(..) |
+            NodeType::Boolean(..) |
+            NodeType::DefineStruct(..)
                 => {}
         }
         func(self, End)?;

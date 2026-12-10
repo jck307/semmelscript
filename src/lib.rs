@@ -29,7 +29,7 @@ mod lib {
             parser::Parser,
             runtime::Runtime,
             analysis::Analysis,
-            node::Node,
+            node::{Node, NodeType},
             types::Type,
             debug::DebugLog,
             codegen::{CodeGenerator, Generate},
@@ -159,7 +159,7 @@ mod lib {
         }
 
         let mut generator = CodeGenerator::new(debug_log.clone(), functions, analysis);
-        let Node::Block(block, _) = block else { panic!() };
+        let NodeType::Block(block) = block.node else { panic!() };
         block.generate(&mut generator)?;
         generator.do_final()?;
 

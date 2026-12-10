@@ -62,6 +62,7 @@ macro_rules! define_enums {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token {
+    Null,
     String(String),
     Integer(Integer),
     Float(Float),
@@ -77,6 +78,7 @@ pub enum Token {
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            Token::Null => write!(f, "null"),
             Token::String(value) => fmt::Display::fmt(value, f),
             Token::Integer(value) => fmt::Display::fmt(value, f),
             Token::Float(value) => fmt::Display::fmt(value, f),
@@ -93,20 +95,23 @@ impl fmt::Display for Token {
 define_enums! {
     Keyword {
         Let = "let",
+        Func = "func",
+        Struct = "struct",
         If = "if",
         Else = "else",
         Elif = "elif",
-        Func = "func",
         True = "true",
         False = "false",
+        Null = "null",
         For = "for",
         While = "while",
+        Break = "break",
+        Return = "return",
         In = "in",
         Goto = "goto",
         KwAnd = "and",
         KwOr = "or",
         KwNot = "not",
-        Struct = "struct",
     }
 
     Primitive {

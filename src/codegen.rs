@@ -168,31 +168,32 @@ impl CodeGenerator {
 
 impl Generate for Node {
     fn generate(&self, codegen: &mut CodeGenerator) -> Result<()> {
-        use Node::*;
-        match self {
-            Block(block, _) => {
+        match &self.node {
+            NodeType::Block(block) => {
                 block!(codegen, block, {
                     block.generate(codegen)?;
                 });
             }
-            BinaryOp(bin_op, _) => bin_op.generate(codegen)?,
-            UnaryOp(un_op, _) => un_op.generate(codegen)?,
-            Label(ident, _) => codegen.register_label(ident),
-            Goto(ident, _) => { codegen.push_goto(ident); }
-            Integer(integer, _) => {
+            NodeType::BinaryOp(bin_op) => bin_op.generate(codegen)?,
+            NodeType::UnaryOp(un_op) => un_op.generate(codegen)?,
+            NodeType::Label(ident) => codegen.register_label(&ident),
+            NodeType::Goto(ident) => { codegen.push_goto(&ident); }
+            NodeType::Integer(integer) => {
                 codegen.push(
                     Instruction::PushNumber64(Type::I64, integer.cast_unsigned())
                 );
             }
-            String(string, _) => {
+            NodeType::String(string) => {
                 codegen.push(Instruction::PushString(string.to_string())); }
-            Boolean(boolean, _) => { codegen.push(Instruction::PushBool(*boolean)); }
-            Identifier(id, _) => {
+            NodeType::Boolean(boolean) => {
+                codegen.push(Instruction::PushBool(*boolean));
+            }
+            NodeType::Identifier(id) => {
                 codegen.push(Instruction::Dup(codegen.get_rel_id(id.as_id())));
             }
-            DefineVariable(_, node, _) => { node.generate(codegen)?; }
-            ParenArgs(callable, args, _) => {
-                let Identifier(id, _) = &**callable
+            NodeType::DefineVariable(_, node) => { node.generate(codegen)?; }
+            NodeType::ParenArgs(callable, args) => {
+                let NodeType::Identifier(ref id) = callable.node
                     else { panic!("cannot call non-identifier: {callable:?}"); };
                 let id = id.as_id();
                 let sig = match codegen.analysis.types[id] {
@@ -212,13 +213,13 @@ impl Generate for Node {
                 codegen.stack_index = start_stack_index + codegen.get_type_size(&sig.1);
                 codegen.push(Instruction::Call(*id));
             }
-            If(statements, end, _) => {
+            NodeType::If(statements, end) => {
                 let mut placeholder_indexes = Vec::new();
 
                 for (condition, block) in statements {
                     condition.generate(codegen)?;
                     let placeholder_index = codegen.push(Instruction::GotoIf(0));
-                    let Block(block, _) = &**block else { panic!() };
+                    let NodeType::Block(ref block) = block.node else { panic!() };
                     block!(codegen, block, {
                         block.generate(codegen)?;
                     });
@@ -238,16 +239,16 @@ impl Generate for Node {
                     codegen.replace(index, Instruction::Goto(current_index));
                 }
             }
-            For(_ident, iterable, block, _) => {
+            NodeType::For(_ident, iterable, block) => {
                 use Operator::*;
-                let Node::Block(block, _) = &**block else { unreachable!() };
-                'block: { if let Node::BinaryOp(op, _) = &**iterable {
+                let NodeType::Block(ref block) = block.node else { unreachable!() };
+                'block: { if let NodeType::BinaryOp(ref op) = iterable.node {
                     match op.op {
                         RangeExcl | RangeIncl => {}
                         _ => { break 'block }
                     }
-                    let (a, b) = match (&op.a, &op.b) {
-                        (Node::Integer(a, _), Node::Integer(b, _)) => (a, b),
+                    let (a, b) = match (&op.a.node, &op.b.node) {
+                        (NodeType::Integer(a), NodeType::Integer(b)) => (a, b),
                         _ => { break 'block }
                     };
                     let b = if op.op == RangeIncl { b + 1 } else { *b };
@@ -271,11 +272,11 @@ impl Generate for Node {
                 }}
                 todo!("can only iterate over constant ranges, not {iterable:?}")
             }
-            DefineFunction(id, _, _, block, _) => {
+            NodeType::DefineFunction(id, _, _, block) => {
                 let id = id.as_id();
                 let Type::Function(sig) = codegen.analysis.types[id].clone()
                     else { panic!() };
-                let Node::Block(block, _) = &**block else { panic!() };
+                let NodeType::Block(ref block) = block.node else { panic!() };
                 let start_stack_index = codegen.stack_index;
                 let old_id = codegen.new_function(*id);
                 codegen.stack_index = 0;
@@ -297,9 +298,9 @@ impl Generate for Block {
         for (i, node) in self.nodes.iter().enumerate() {
             let start_stack_index = codegen.stack_index;
             node.generate(codegen)?;
-            match node {
-                Node::DefineVariable(..) |
-                Node::DefineFunction(..)
+            match node.node {
+                NodeType::DefineVariable(..) |
+                NodeType::DefineFunction(..)
                     => {}
                 _ => {
                     if i != self.nodes.len() - 1 {
@@ -317,7 +318,7 @@ impl Generate for BinaryOp {
         match &self.op {
             Operator::Assign => {
                 self.b.generate(codegen)?;
-                let Node::Identifier(ref id, _) = self.a else { panic!() };
+                let NodeType::Identifier(ref id) = self.a.node else { panic!() };
                 codegen.push(Instruction::MoveTo(codegen.get_rel_id(id.as_id())));
                 return Ok(())
             }

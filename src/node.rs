@@ -6,32 +6,43 @@ use {
     types::Type,
 };
 
-#[allow(unused)]
 #[derive(Debug)]
-pub enum Node {
-    Block(Block, NodeMeta),
-    ParenArgs(Box<Node>, Vec<Node>, NodeMeta),
-    BinaryOp(Box<BinaryOp>, NodeMeta),
-    UnaryOp(Box<UnaryOp>, NodeMeta),
-    FieldAccess(Box<Node>, Identifier, NodeMeta),
+pub struct Node {
+    pub node: NodeType,
+    pub meta: NodeMeta,
+}
 
-    // Statements
-    DefineVariable(Identifier, Box<Node>, NodeMeta),
-    DefineFunction(Identifier, Vec<(Identifier, Type)>, Type, Box<Node>, NodeMeta),
-    DefineStruct(Identifier, Vec<(Identifier, Type)>, NodeMeta),
-    If(Vec<(Box<Node>, Box<Node>)>, Option<Box<Node>>, NodeMeta),
-    For(Identifier, Box<Node>, Box<Node>, NodeMeta),
-    While(Box<Node>, Box<Node>, NodeMeta),
-    Label(Box<str>, NodeMeta),
-    Goto(Box<str>, NodeMeta),
+#[derive(Debug)]
+pub enum NodeType {
+    Block(Block),
+    ParenArgs(Box<Node>, Vec<Node>),
+    BinaryOp(Box<BinaryOp>),
+    UnaryOp(Box<UnaryOp>),
+    #[allow(dead_code)]
+    FieldAccess(Box<Node>, Identifier),
+    Break(Box<Node>),
+    Return(Box<Node>),
 
-    // Literals
-    Identifier(Identifier, NodeMeta),
-    String(Box<str>, NodeMeta),
-    Integer(Integer, NodeMeta),
-    Float(Float, NodeMeta),
-    Boolean(bool, NodeMeta),
-    List(Vec<Node>, NodeMeta),
+    // statements
+    DefineVariable(Identifier, Box<Node>),
+    DefineFunction(Identifier, Vec<(Identifier, Type)>, Type, Box<Node>),
+    #[allow(dead_code)]
+    DefineStruct(Identifier, Vec<(Identifier, Type)>),
+    If(Vec<(Box<Node>, Box<Node>)>, Option<Box<Node>>),
+    For(Identifier, Box<Node>, Box<Node>),
+    While(Box<Node>, Box<Node>),
+    Label(Box<str>),
+    Goto(Box<str>),
+
+    // literals
+    Null,
+    Identifier(Identifier),
+    String(Box<str>),
+    Integer(Integer),
+    #[allow(dead_code)]
+    Float(Float),
+    Boolean(bool),
+    List(Vec<Node>),
 }
 
 pub type Location = Option<(u16, u16)>;
@@ -40,16 +51,8 @@ pub type Location = Option<(u16, u16)>;
 pub struct NodeMeta {
     pub location: Location,
     pub ty: Type,
-}
-
-impl NodeMeta {
-    #[allow(dead_code)]
-    pub fn empty() -> Self {
-        Self {
-            location: None,
-            ty: Type::Unknown,
-        }
-    }
+    // 0 is reserved and represents an unassigned id
+    pub id: usize,
 }
 
 #[derive(Debug)]
@@ -77,6 +80,25 @@ pub enum Identifier {
     Id(usize),
 }
 
+impl NodeType {
+    pub fn with_meta(self, meta: NodeMeta) -> Node {
+        Node {
+            node: self,
+            meta,
+        }
+    }
+
+    pub fn empty_meta(self) -> Node {
+        self.with_meta(
+            NodeMeta {
+                location: None,
+                ty: Type::Unknown,
+                id: 0,
+            }
+        )
+    }
+}
+
 impl Identifier {
     pub fn as_string(&self) -> &Box<str> {
         let Self::String(value) = self else { panic!() };
@@ -101,93 +123,4 @@ impl From<String> for Identifier {
     fn from(string: String) -> Self {
         Self::String(string.into())
     }
-}
-
-// #[derive(Debug, Clone)]
-// pub enum NodeType {
-//     Block,
-//     ParenArgs,
-//     BinaryOp,
-//     DefineVariable,
-//     DefineFunction,
-//     If,
-//     For,
-//     While,
-//     Label,
-//     Goto,
-//     Identifier,
-//     String,
-//     Integer,
-//     Float,
-//     Boolean,
-//     List,
-// }
-
-impl Node {
-    pub fn meta(&self) -> &NodeMeta {
-        match self {
-            Node::Block(.., meta) => meta,
-            Node::ParenArgs(.., meta) => meta,
-            Node::BinaryOp(.., meta) => meta,
-            Node::UnaryOp(.., meta) => meta,
-            Node::FieldAccess(.., meta) => meta,
-            Node::DefineVariable(.., meta) => meta,
-            Node::DefineFunction(.., meta) => meta,
-            Node::DefineStruct(.., meta) => meta,
-            Node::If(.., meta) => meta,
-            Node::For(.., meta) => meta,
-            Node::While(.., meta) => meta,
-            Node::Label(.., meta) => meta,
-            Node::Goto(.., meta) => meta,
-            Node::Identifier(.., meta) => meta,
-            Node::String(.., meta) => meta,
-            Node::Integer(.., meta) => meta,
-            Node::Float(.., meta) => meta,
-            Node::Boolean(.., meta) => meta,
-            Node::List(.., meta) => meta,
-        }
-    }
-
-    // pub fn name(&self) -> &'static str {
-    //     match self {
-    //         Node::Block(..) => "Block",
-    //         Node::ParenArgs(..) => "ParenArgs",
-    //         Node::BinaryOp(..) => "BinaryOp",
-    //         Node::DefineVariable(..) => "DefineVariable",
-    //         Node::DefineFunction(..) => "DefineFunction",
-    //         Node::If(..) => "If",
-    //         Node::For(..) => "For",
-    //         Node::While(..) => "While",
-    //         Node::Label(..) => "Label",
-    //         Node::Goto(..) => "Goto",
-    //         Node::Identifier(..) => "Identifier",
-    //         Node::String(..) => "String",
-    //         Node::Integer(..) => "Integer",
-    //         Node::Float(..) => "Float",
-    //         Node::Boolean(..) => "Boolean",
-    //         Node::List(..) => "List",
-    //     }
-    // }
-
-    // pub fn nodetype(&self) -> NodeType {
-    //     use NodeType::*;
-    //     match self {
-    //         Node::Block(..) => Block,
-    //         Node::ParenArgs(..) => ParenArgs,
-    //         Node::BinaryOp(..) => BinaryOp,
-    //         Node::DefineVariable(..) => DefineVariable,
-    //         Node::DefineFunction(..) => DefineFunction,
-    //         Node::If(..) => If,
-    //         Node::For(..) => For,
-    //         Node::While(..) => While,
-    //         Node::Label(..) => Label,
-    //         Node::Goto(..) => Goto,
-    //         Node::Identifier(..) => Identifier,
-    //         Node::String(..) => String,
-    //         Node::Integer(..) => Integer,
-    //         Node::Float(..) => Float,
-    //         Node::Boolean(..) => Boolean,
-    //         Node::List(..) => List,
-    //     }
-    // }
 }
