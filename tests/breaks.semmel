@@ -1,0 +1,41 @@
+func is_prime(n: int) bool {
+    let i = 2;
+    :start;
+    if i == n {
+        print(tostring(n));
+        println(" is prime");
+        return true;
+    } elif n % i == 0 {
+        print(tostring(n));
+        println(" is not prime");
+        return false;
+    }
+    i = i + 1;
+    goto start;
+    false
+}
+
+is_prime(2);
+is_prime(3);
+is_prime(4);
+is_prime(5);
+is_prime(6);
+is_prime(7);
+
+for i in 1..=10 {
+    println(tostring(i));
+    if i == 5 {
+        break;
+    }
+}
+
+/*
+let i = 0;
+while true {
+    i += 1;
+    println(tostring(i));
+    if i == 5 {
+        break;
+    }
+}
+// */
