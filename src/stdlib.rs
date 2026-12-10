@@ -33,6 +33,7 @@ macro_rules! add {
 pub fn get_builtins() -> Builtins {
     let mut builtins = HashMap::new();
     add!(builtins, [
+        print(String),
         println(String),
         tostring(Any) -> String,
     ]);

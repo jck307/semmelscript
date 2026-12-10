@@ -21,10 +21,16 @@ pub fn tostring(runtime: &mut Runtime) {
     }
 }
 
+pub fn print(runtime: &mut Runtime) {
+    unsafe {
+        let string = runtime.stack.pop().String;
+        print!("{}", *string);
+    }
+}
+
 pub fn println(runtime: &mut Runtime) {
     unsafe {
         let string = runtime.stack.pop().String;
-        // print_bytes!(*string, String);
         println!("{}", *string);
     }
 }
