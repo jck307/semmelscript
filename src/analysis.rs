@@ -57,6 +57,10 @@ impl Analysis {
         }
         self.errors.push((location, error));
     }
+
+    pub fn get_type_checked(&self, id: &usize) -> Type {
+        self.types.get(id).cloned().unwrap_or_else(|| Type::Unknown)
+    }
 }
 
 pub fn execute(

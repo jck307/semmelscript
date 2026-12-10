@@ -103,7 +103,7 @@ pub fn execute(
                     }
                     NodeType::Identifier(ident) => {
                         if let Some(id) = ident.as_id_checked() {
-                            node.meta.ty = analysis.types[id].clone();
+                            node.meta.ty = analysis.get_type_checked(id);
                         }
                     }
                     NodeType::Block(block) => {
@@ -118,35 +118,40 @@ pub fn execute(
                             }
                         }
                     }
-                    NodeType::ParenArgs(node, args) => {
-                        let NodeType::Identifier(ref id) = node.node else {
-                            return Err("expected identifier".into())
+                    NodeType::ParenArgs(callable, args) => {
+                        let NodeType::Identifier(ref id) = callable.node else {
+                            panic!()
                         };
                         let Some(id) = id.as_id_checked() else {
                             return Ok(())
                         };
-                        let ty = &analysis.types[id];
+                        let ty = analysis.get_type_checked(id);
                         let Type::Function(sig) = ty else {
-                            return Err("expected function".into())
+                            return if ty == Type::Unknown {
+                                Ok(())
+                            } else {
+                                Err(format!("expected function, found {ty:?}").into())
+                            }
                         };
                         let num_args = sig.num_args();
                         if num_args != args.len() {
+                            let args_len = args.len();
                             analysis.error(
                                 Some(&node),
-                                InvalidArgumentCount(num_args, args.len())
+                                InvalidArgumentCount(num_args, args_len)
                             );
                             return Ok(())
                         }
                         for i in 0..(args.len()) {
                             let exp_ty = sig.0[i].clone();
-                            let giv_ty = &args[i].meta.ty;
-                            if exp_ty != Type::Any && exp_ty != *giv_ty {
+                            let giv_ty = args[i].meta.ty.clone();
+                            if exp_ty != Type::Any && exp_ty != giv_ty {
                                 analysis.error(
                                     Some(&node),
                                     InvalidArgumentType(
                                         i + 1,
                                         exp_ty,
-                                        giv_ty.clone()
+                                        giv_ty,
                                     )
                                 );
                                 return Ok(())

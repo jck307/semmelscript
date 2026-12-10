@@ -39,6 +39,7 @@ pub struct CodeGenerator {
     current_function_id: usize,
     labels: HashMap<Box<str>, usize>,
     gotos: Vec<(Location, Box<str>)>,
+    interrupts: Vec<(Location, bool)>,
     stack_index: usize,
     analysis: Analysis,
     #[allow(unused)]
@@ -46,10 +47,10 @@ pub struct CodeGenerator {
 }
 
 pub trait Generate {
-    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()>;
+    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()> ;
 
     // fn generate_block(&self, codegen: &mut CodeGenerator)
-    //         -> Result<()> {
+    //         -> Result<()>  {
     //     block!(codegen, self, {
     //         self.generate(codegen)?;
     //     });
@@ -70,6 +71,7 @@ impl CodeGenerator {
             current_function_id: 0,
             labels: HashMap::new(),
             gotos: Vec::new(),
+            interrupts: Vec::new(),
             stack_index: 0,
         }
     }
@@ -114,8 +116,29 @@ impl CodeGenerator {
     }
 
     fn push_goto(&mut self, ident: &Box<str>) {
-        let index = self.push(Instruction::Placeholder);
-        self.gotos.push((index, ident.clone()));
+        let location = self.push(Instruction::Placeholder);
+        self.gotos.push((location, ident.clone()));
+    }
+
+    fn push_interrupt(&mut self, is_return: bool) {
+        let location = self.push(Instruction::Placeholder);
+        self.interrupts.push((location, is_return));
+    }
+
+    fn replace_interrupts(&mut self, replace_returns: bool) {
+        let mut replaced_indexes = Vec::new();
+        for i in 0..self.interrupts.len() {
+            let (location, is_return) = self.interrupts[i];
+            // if replace_returns == true, only replace where
+            // is_return == true, and vice versa
+            if !(replace_returns ^ is_return) {
+                self.replace(location, Instruction::Goto(self.instruction_index()));
+                replaced_indexes.push(i);
+            }
+        }
+        for i in replaced_indexes.iter().rev() {
+            self.interrupts.remove(*i);
+        }
     }
 
     fn replace(&mut self, location: Location, instr: Instruction) {
@@ -137,7 +160,7 @@ impl CodeGenerator {
             { Ok(*index) } else { Err(format!("invalid label: {ident}").into()) }
     }
 
-    pub fn do_final(&mut self) -> Result<()> {
+    pub fn do_final(&mut self) -> Result<()>  {
         for (location, label) in self.gotos.clone() {
             self.replace(location, Instruction::Goto(self.get_label(&label)?));
         }
@@ -145,7 +168,7 @@ impl CodeGenerator {
         for (_, instructions) in &self.functions {
             for instruction in &**instructions {
                 if let Instruction::Placeholder = instruction {
-                    panic!();
+                    panic!("a placeholder was not replaced");
                 }
             }
         }
@@ -167,17 +190,30 @@ impl CodeGenerator {
 }
 
 impl Generate for Node {
-    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()> {
+    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()>  {
         match &self.node {
             NodeType::Block(block) => {
                 block!(codegen, block, {
                     block.generate(codegen)?;
                 });
             }
-            NodeType::BinaryOp(bin_op) => bin_op.generate(codegen)?,
-            NodeType::UnaryOp(un_op) => un_op.generate(codegen)?,
+            NodeType::BinaryOp(bin_op) => {
+                bin_op.generate(codegen)?;
+            },
+            NodeType::UnaryOp(un_op) => {
+                un_op.generate(codegen)?;
+            }
             NodeType::Label(ident) => codegen.register_label(&ident),
-            NodeType::Goto(ident) => { codegen.push_goto(&ident); }
+            NodeType::Goto(ident) => {
+                codegen.push_goto(&ident);
+            }
+            NodeType::Break(value) | NodeType::Return(value) => {
+                value.generate(codegen)?;
+                codegen.push_interrupt(matches!(self.node, NodeType::Return(_)));
+            }
+            NodeType::Null => {
+                codegen.push(Instruction::PushNull);
+            }
             NodeType::Integer(integer) => {
                 codegen.push(
                     Instruction::PushNumber64(Type::I64, integer.cast_unsigned())
@@ -191,7 +227,9 @@ impl Generate for Node {
             NodeType::Identifier(id) => {
                 codegen.push(Instruction::Dup(codegen.get_rel_id(id.as_id())));
             }
-            NodeType::DefineVariable(_, node) => { node.generate(codegen)?; }
+            NodeType::DefineVariable(_, node) => {
+                node.generate(codegen)?;
+            }
             NodeType::ParenArgs(callable, args) => {
                 let NodeType::Identifier(ref id) = callable.node
                     else { panic!("cannot call non-identifier: {callable:?}"); };
@@ -268,6 +306,7 @@ impl Generate for Node {
                             b.try_into().expect("invalid value"),
                             start_instr_index
                     ));
+                    codegen.replace_interrupts(false);
                     return Ok(())
                 }}
                 todo!("can only iterate over constant ranges, not {iterable:?}")
@@ -284,6 +323,7 @@ impl Generate for Node {
                     codegen.stack_index = sig.num_args();
                     block.generate(codegen)?;
                 });
+                codegen.replace_interrupts(true);
                 codegen.exit_function(old_id);
                 codegen.stack_index = start_stack_index;
             }
@@ -294,7 +334,7 @@ impl Generate for Node {
 }
 
 impl Generate for Block {
-    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()> {
+    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()>  {
         for (i, node) in self.nodes.iter().enumerate() {
             let start_stack_index = codegen.stack_index;
             node.generate(codegen)?;
@@ -314,7 +354,7 @@ impl Generate for Block {
 }
 
 impl Generate for BinaryOp {
-    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()> {
+    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()>  {
         match &self.op {
             Operator::Assign => {
                 self.b.generate(codegen)?;
@@ -355,7 +395,7 @@ impl Generate for BinaryOp {
 }
 
 impl Generate for UnaryOp {
-    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()> {
+    fn generate(&self, codegen: &mut CodeGenerator) -> Result<()>  {
         self.value.generate(codegen)?;
         match &self.op {
             Operator::Not => { codegen.push(Instruction::Not); }

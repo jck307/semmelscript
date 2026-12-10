@@ -6,7 +6,7 @@ use {
     crate::{
         types::*,
         debug::*,
-        instruction::{Function, Instruction::*},
+        instruction::{Function, Instruction},
     },
 };
 
@@ -226,39 +226,42 @@ impl Runtime {
                 "exec instr {i}: {instruction:?}, stack len: {}", self.stack.len());
             i += 1;
             match instruction {
-                Debug => debug_hexdump(self),
-                Exit => { break }
-                Call(id) => self.call(*id),
-                CallInternal(internal_func) => internal_func(self),
-                Pop(count) => { 
+                Instruction::Debug => debug_hexdump(self),
+                Instruction::Exit => { break }
+                Instruction::Call(id) => self.call(*id),
+                Instruction::CallInternal(internal_func) => internal_func(self),
+                Instruction::Pop(count) => { 
                     self.stack.next_stack_id -= count;
                 }
-                Swap(id) => self.stack.swap(*id),
-                Dup(id) => self.stack.dup(*id),
-                MoveTo(id) => self.stack.move_to(*id),
-                RotateLeft(count) => {
+                Instruction::Swap(id) => self.stack.swap(*id),
+                Instruction::Dup(id) => self.stack.dup(*id),
+                Instruction::MoveTo(id) => self.stack.move_to(*id),
+                Instruction::RotateLeft(count) => {
                     let len = self.stack.len();
                     self.stack.stack[len-count..len].rotate_left(1);
                 }
-                RotateRight(count) => {
+                Instruction::RotateRight(count) => {
                     let len = self.stack.len();
                     self.stack.stack[len-count..len].rotate_right(1);
                 }
-                PushNumber8(ty, u_8) => {
+                Instruction::PushNull => {
+                    self.stack.push(Value { Null: () });
+                }
+                Instruction::PushNumber8(ty, u_8) => {
                     self.stack.push(match ty {
                         Type::U8 => Value { U8: *u_8 },
                         Type::I8 => Value { I8: u8::cast_signed(*u_8) },
                         _ => panic!()
                     })
                 }
-                PushNumber16(ty, u_16) => {
+                Instruction::PushNumber16(ty, u_16) => {
                     self.stack.push(match ty {
                         Type::U16 => Value { U16: *u_16 },
                         Type::I16 => Value { I16: u16::cast_signed(*u_16) },
                         _ => panic!()
                     })
                 }
-                PushNumber32(ty, u_32) => {
+                Instruction::PushNumber32(ty, u_32) => {
                     self.stack.push(match ty {
                         Type::U32 => Value { U32: *u_32 },
                         Type::I32 => Value { I32: u32::cast_signed(*u_32) },
@@ -266,7 +269,7 @@ impl Runtime {
                         _ => panic!()
                     })
                 }
-                PushNumber64(ty, u_64) => {
+                Instruction::PushNumber64(ty, u_64) => {
                     self.stack.push(match ty {
                         Type::U64 => Value { U64: *u_64 },
                         Type::I64 => Value { I64: u64::cast_signed(*u_64) },
@@ -274,23 +277,23 @@ impl Runtime {
                         _ => panic!()
                     })
                 }
-                PushBool(boolean) => {
+                Instruction::PushBool(boolean) => {
                     self.stack.push(Value { Bool: *boolean });
                 }
-                PushString(string) => {
+                Instruction::PushString(string) => {
                     let ptr = self.heap_add(Box::new(string.clone()));
                     self.stack.push(Value { String: ptr as *mut String })
                 }
-                PushType(ty) => self.stack.push(Value { Type: ty }),
-                Goto(index) => { i = *index }
-                GotoIf(index) => {
+                Instruction::PushType(ty) => self.stack.push(Value { Type: ty }),
+                Instruction::Goto(index) => { i = *index }
+                Instruction::GotoIf(index) => {
                     unsafe {
                         if self.stack.pop().Bool == false {
                             i = *index;
                         }
                     }
                 }
-                LoopUpdate(max, jump_index) => {
+                Instruction::LoopUpdate(max, jump_index) => {
                     unsafe {
                         self.stack.peek_mut().U64 += 1;
                         if self.stack.peek().U64 != *max {
@@ -300,24 +303,24 @@ impl Runtime {
                         }
                     }
                 }
-                Add(ty) => op!(self, ty, +),
-                Sub(ty) => op!(self, ty, -),
-                Mul(ty) => op!(self, ty, *),
-                Div(ty) => op!(self, ty, /),
-                Mod(ty) => op!(self, ty, %),
-                Equal(ty) => op!(self, ty, ==),
-                Inequal(ty) => op!(self, ty, !=),
-                Greater(ty) => op!(self, ty, >),
-                GreaterEqual(ty) => op!(self, ty, >=),
-                Less(ty) => op!(self, ty, <),
-                LessEqual(ty) => op!(self, ty, <=),
-                And => op!(self, Bool, Bool, &&),
-                Or => op!(self, Bool, Bool, ||),
-                Not => {
+                Instruction::Add(ty) => op!(self, ty, +),
+                Instruction::Sub(ty) => op!(self, ty, -),
+                Instruction::Mul(ty) => op!(self, ty, *),
+                Instruction::Div(ty) => op!(self, ty, /),
+                Instruction::Mod(ty) => op!(self, ty, %),
+                Instruction::Equal(ty) => op!(self, ty, ==),
+                Instruction::Inequal(ty) => op!(self, ty, !=),
+                Instruction::Greater(ty) => op!(self, ty, >),
+                Instruction::GreaterEqual(ty) => op!(self, ty, >=),
+                Instruction::Less(ty) => op!(self, ty, <),
+                Instruction::LessEqual(ty) => op!(self, ty, <=),
+                Instruction::And => op!(self, Bool, Bool, &&),
+                Instruction::Or => op!(self, Bool, Bool, ||),
+                Instruction::Not => {
                     let value = unsafe { self.stack.pop().Bool };
                     self.stack.push(Value { Bool: !value });
                 }
-                Placeholder => unreachable!(),
+                Instruction::Placeholder => unreachable!(),
             }
             #[cfg(feature = "debug-logging")]
             {

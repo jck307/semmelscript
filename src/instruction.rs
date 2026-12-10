@@ -19,6 +19,7 @@ pub enum Instruction {
     MoveTo(usize),
     RotateLeft(usize),
     RotateRight(usize),
+    PushNull,
     PushNumber8(Type, u8),
     PushNumber16(Type, u16),
     PushNumber32(Type, u32),
@@ -47,33 +48,33 @@ pub type Function = Vec<Instruction>;
 
 impl Instruction {
     pub fn get_stack_diff(&self) -> isize {
-        use Instruction::*;
         match self {
-            Pop(count) => -(*count as isize),
-            Dup(..) |
-            PushNumber8(..) |
-            PushNumber16(..) |
-            PushNumber32(..) |
-            PushNumber64(..) |
-            PushBool(..) |
-            PushString(..) |
-            PushType(..)
+            Instruction::Pop(count) => -(*count as isize),
+            Instruction::Dup(..) |
+            Instruction::PushNull |
+            Instruction::PushNumber8(..) |
+            Instruction::PushNumber16(..) |
+            Instruction::PushNumber32(..) |
+            Instruction::PushNumber64(..) |
+            Instruction::PushBool(..) |
+            Instruction::PushString(..) |
+            Instruction::PushType(..)
                 => 1,
-            MoveTo(..) |
-            Add(..) |
-            Sub(..) |
-            Mul(..) |
-            Div(..) |
-            Mod(..) |
-            Equal(..) |
-            Inequal(..) |
-            Greater(..) |
-            GreaterEqual(..) |
-            Less(..) |
-            LessEqual(..) |
-            GotoIf(..) |
-            And |
-            Or
+            Instruction::MoveTo(..) |
+            Instruction::Add(..) |
+            Instruction::Sub(..) |
+            Instruction::Mul(..) |
+            Instruction::Div(..) |
+            Instruction::Mod(..) |
+            Instruction::Equal(..) |
+            Instruction::Inequal(..) |
+            Instruction::Greater(..) |
+            Instruction::GreaterEqual(..) |
+            Instruction::Less(..) |
+            Instruction::LessEqual(..) |
+            Instruction::GotoIf(..) |
+            Instruction::And |
+            Instruction::Or
                 => -1,
             _ => 0
         }

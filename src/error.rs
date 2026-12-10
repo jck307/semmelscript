@@ -51,7 +51,8 @@ impl AnalysisError {
         // which leads to redundant and confusing information
         use Type::Unknown;
         match self {
-            AnalysisError::OperatorInvalidType(_, ty) => ty == &Unknown,
+            AnalysisError::OperatorInvalidType(_, ty)
+                => ty == &Unknown,
             AnalysisError::InvalidReturnValue(ty1, ty2) |
             AnalysisError::InvalidArgumentType(_, ty1, ty2) |
             AnalysisError::OperatorTypeMismatch(_, ty1, ty2)
