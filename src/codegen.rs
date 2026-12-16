@@ -207,9 +207,15 @@ impl Generate for Node {
             NodeType::Goto(ident) => {
                 codegen.push_goto(&ident);
             }
-            NodeType::Break(value) | NodeType::Return(value) => {
-                value.generate(codegen)?;
-                codegen.push_interrupt(matches!(self.node, NodeType::Return(_)));
+            NodeType::Break(_value) | NodeType::Return(_value) => {
+                let is_return = matches!(self.node, NodeType::Return(_));
+                if is_return && codegen.current_function_id == 0 {
+                    // TODO fix bad error handling
+                    return Err("return statement outside of function".into())
+                }
+                // TODO do not push anything if value is not used
+                // value.generate(codegen)?;
+                codegen.push_interrupt(is_return);
             }
             NodeType::Null => {
                 codegen.push(Instruction::PushNull);
@@ -252,6 +258,7 @@ impl Generate for Node {
                 codegen.push(Instruction::Call(*id));
             }
             NodeType::If(statements, end) => {
+                debugln!(codegen.debug_log, "gen: if");
                 let mut placeholder_indexes = Vec::new();
 
                 for (condition, block) in statements {
@@ -276,8 +283,10 @@ impl Generate for Node {
                 for index in placeholder_indexes {
                     codegen.replace(index, Instruction::Goto(current_index));
                 }
+                debugln!(codegen.debug_log, "done.");
             }
             NodeType::For(_ident, iterable, block) => {
+                debugln!(codegen.debug_log, "gen: for");
                 use Operator::*;
                 let NodeType::Block(ref block) = block.node else { unreachable!() };
                 'block: { if let NodeType::BinaryOp(ref op) = iterable.node {
@@ -307,9 +316,28 @@ impl Generate for Node {
                             start_instr_index
                     ));
                     codegen.replace_interrupts(false);
+                    debugln!(codegen.debug_log, "done.");
                     return Ok(())
                 }}
                 todo!("can only iterate over constant ranges, not {iterable:?}")
+            }
+            NodeType::While(condition, block) => {
+                debugln!(codegen.debug_log, "gen: while");
+                let NodeType::Block(ref block) = block.node else { unreachable!() };
+                let start_index = codegen.instruction_index();
+                condition.generate(codegen)?;
+                // TODO refine placeholder handling
+                let placeholder_index = codegen.push(Instruction::GotoIf(0));
+                block!(codegen, block, {
+                    block.generate(codegen)?;
+                });
+                codegen.push(Instruction::Goto(start_index));
+                codegen.replace_interrupts(false);
+                codegen.replace(
+                    placeholder_index,
+                    Instruction::GotoIf(codegen.instruction_index())
+                );
+                debugln!(codegen.debug_log, "done.");
             }
             NodeType::DefineFunction(id, _, _, block) => {
                 let id = id.as_id();

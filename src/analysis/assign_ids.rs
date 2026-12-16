@@ -108,6 +108,10 @@ pub fn execute(
                         NameError(ident.as_string().clone()).into()
                     );
                 }
+                (End, NodeType::For(..)) => {
+                    // TODO rewrite so that this is does not have to be done
+                    state.scope[last].0 -= 1;
+                }
                 _ => {}
             }
 
